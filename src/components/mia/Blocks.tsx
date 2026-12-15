@@ -45,14 +45,15 @@ function BlockView({ block: b, onSuggest }: { block: Block; onSuggest: (s: strin
         </Card>
       );
     case "balances": {
-      const usd = b.summary["USD"];
+      const cur = Object.keys(b.summary)[0] ?? "USD";
+      const usd = b.summary[cur];
       return (
         <div className="space-y-3">
           {usd && (
             <div className="grid gap-2 sm:grid-cols-3">
-              <Stat label="Dinheiro disponível" value={formatMoney(usd.cash, "USD")} tone="positive" hint="Contas de depósito" />
-              <Stat label="Dívida em cartões" value={formatMoney(usd.debt, "USD")} tone="warning" hint="Não é dinheiro disponível" />
-              <Stat label="Crédito disponível" value={formatMoney(usd.credit, "USD")} hint={usd.creditMissing ? `${usd.creditMissing} cartão: ${NOT_INFORMED}` : "Limite livre informado"} />
+              <Stat label="Dinheiro disponível" value={formatMoney(usd.cash, cur)} tone="positive" hint="Contas de depósito" />
+              <Stat label="Dívida em cartões" value={formatMoney(usd.debt, cur)} tone="warning" hint="Não é dinheiro disponível" />
+              <Stat label="Crédito disponível" value={formatMoney(usd.credit, cur)} hint={usd.creditMissing ? `${usd.creditMissing} cartão: ${NOT_INFORMED}` : "Limite livre informado"} />
             </div>
           )}
           <Card title="Saldo por conta">
