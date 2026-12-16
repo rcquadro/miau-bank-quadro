@@ -1,5 +1,4 @@
-// Camada de serviço substituível. Etapa 1: responde com a amostra local.
-// Etapa 2: trocar `localProvider` por um provedor que chama um backend próprio (Plaid Sandbox).
+// Camada de serviço substituível: amostra local ou provedor autenticado da Plaid Sandbox.
 import { accounts as demoAccounts, transactions as demoTransactions, REFERENCE_DATE, INSTITUTION, type Account, type Transaction } from "./demo-data";
 import { balanceSummary, byCategory, categoryLabel, formatDate, formatMoney, period, sortRecent, totals } from "./finance";
 
@@ -12,7 +11,7 @@ export type Block =
   | { kind: "suggestions"; items: string[] }
   | { kind: "note"; text: string };
 
-export interface Reply { text: string; blocks: Block[]; source: string }
+export interface Reply { text: string; blocks: Block[]; source: string; ai?: boolean }
 
 export const SUGGESTIONS = [
   "Mostrar minhas contas",

@@ -32,4 +32,6 @@ use the editor.
 ## mIAu Bank
 - All chat answers go through the `MiaProvider` interface in src/lib/mia-service.ts — the UI selects the local sample or the authenticated server-backed Plaid provider.
 - Money math lives in src/lib/finance.ts (tested in src/test/finance.test.ts); answers only format its results — keeps totals consistent.
-- Conversation history is read/written only via src/lib/chat-store.ts (localStorage) — single place to move to the backend later.
+- Conversation history is read/written only via src/lib/chat-store.ts (localStorage), scoped by authenticated user ID — prevents cross-account history leaks on a shared browser.
+- Protected Plaid calls live in src/lib/plaid.functions.ts behind requireSupabaseAuth; a page guard alone never protects financial data.
+- AI may add only number-free explanatory prose in src/lib/mia-ai.server.ts; calculated amounts and dates come from the deterministic reply, never model output.

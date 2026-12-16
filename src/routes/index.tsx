@@ -1,221 +1,55 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { History, Plus, Send, ShieldCheck, Trash2, X } from "lucide-react";
-import { Blocks } from "@/components/mia/Blocks";
-import { localProvider, SUGGESTIONS } from "@/lib/mia-service";
-import { loadConversations, newId, saveConversations, type ChatMessage, type Conversation } from "@/lib/chat-store";
-import { REFERENCE_DATE } from "@/lib/demo-data";
-import { formatDate } from "@/lib/finance";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, MessageCircle, ShieldCheck, WalletCards } from "lucide-react";
+import { BrandMark } from "@/components/mia/BrandMark";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Mia Bank — Converse sobre suas finanças (demonstração)" },
-      { name: "description", content: "Chat educacional com a Mia para entender contas, saldos e gastos usando dados fictícios da Plaid Sandbox." },
-      { property: "og:title", content: "Mia Bank — Demonstração" },
-      { property: "og:description", content: "Pergunte à Mia sobre contas, saldos e transações fictícias." },
+      { title: "mIAu Bank — Converse sobre suas finanças" },
+      { name: "description", content: "Chat educacional com a Mia para entender contas, saldos e gastos com dados fictícios da Plaid Sandbox." },
+      { property: "og:title", content: "mIAu Bank — Converse sobre suas finanças" },
+      { property: "og:description", content: "Entenda contas, saldos e transações em linguagem simples, com segurança e somente leitura." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Index,
+  component: HomePage,
 });
 
-const provider = localProvider;
-
-function Monogram({ size = "h-9 w-9" }: { size?: string }) {
-  return <div className={`${size} flex shrink-0 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground`}>M</div>;
-}
-
-function Index() {
-  const [convs, setConvs] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string>("");
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const list = loadConversations();
-    const fresh: Conversation = { id: newId(), title: "Nova conversa", createdAt: Date.now(), messages: [] };
-    setConvs([fresh, ...list]);
-    setActiveId(fresh.id);
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (hydrated) saveConversations(convs);
-  }, [convs, hydrated]);
-
-  const active = convs.find((c) => c.id === activeId);
-  const messages = active?.messages ?? [];
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, loading]);
-
-  const update = (id: string, fn: (c: Conversation) => Conversation) => setConvs((cs) => cs.map((c) => (c.id === id ? fn(c) : c)));
-
-  async function send(text: string) {
-    const q = text.trim();
-    if (!q || loading || !active) return;
-    const convId = active.id;
-    const userMsg: ChatMessage = { id: newId(), role: "user", text: q, at: Date.now() };
-    update(convId, (c) => ({ ...c, title: c.messages.length ? c.title : q.slice(0, 48), messages: [...c.messages, userMsg] }));
-    setInput("");
-    setLoading(true);
-    try {
-      const r = await provider.ask(q);
-      update(convId, (c) => ({ ...c, messages: [...c.messages, { id: newId(), role: "assistant", text: r.text, blocks: r.blocks, source: r.source, at: Date.now() }] }));
-    } catch {
-      update(convId, (c) => ({ ...c, messages: [...c.messages, { id: newId(), role: "assistant", text: "Não consegui processar sua pergunta agora. Tente novamente em instantes.", error: true, at: Date.now() }] }));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function newConversation() {
-    const empty = convs.find((c) => c.messages.length === 0);
-    if (empty) setActiveId(empty.id);
-    else {
-      const c: Conversation = { id: newId(), title: "Nova conversa", createdAt: Date.now(), messages: [] };
-      setConvs((cs) => [c, ...cs]);
-      setActiveId(c.id);
-    }
-    setHistoryOpen(false);
-  }
-
-  function remove(id: string) {
-    setConvs((cs) => cs.filter((c) => c.id !== id));
-    if (id === activeId) newConversation();
-  }
-
-  const past = convs.filter((c) => c.messages.length > 0);
-
-  const sidebar = (
-    <div className="flex h-full flex-col">
-      <button type="button" onClick={newConversation} className="m-3 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-        <Plus className="h-4 w-4" /> Nova conversa
-      </button>
-      <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Histórico</p>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-3" aria-label="Histórico de conversas">
-        {past.length === 0 && <p className="px-2 text-sm text-muted-foreground">Suas conversas aparecem aqui.</p>}
-        {past.map((c) => (
-          <div key={c.id} className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-lg ${c.id === activeId ? "bg-accent" : "hover:bg-muted"}`}>
-            <button type="button" onClick={() => { setActiveId(c.id); setHistoryOpen(false); }} className="min-w-0 px-3 py-2 text-left">
-              <span className="block truncate text-sm">{c.title}</span>
-              <span className="text-xs text-muted-foreground">{new Date(c.createdAt).toLocaleDateString("pt-BR")}</span>
-            </button>
-            <button type="button" aria-label={`Apagar conversa ${c.title}`} onClick={() => remove(c.id)} className="mr-1 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-background hover:opacity-100">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
-      </nav>
-      <div className="m-3 rounded-xl border bg-card p-3 text-xs text-muted-foreground">
-        <p className="flex items-center gap-1.5 font-medium text-foreground"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Modo local</p>
-        <p className="mt-1">Amostra fictícia de 4 contas e 12 transações. Não conectado à Plaid. Somente leitura.</p>
-      </div>
-    </div>
-  );
-
+function HomePage() {
   return (
-    <div className="flex h-dvh bg-background">
-      <aside className="hidden w-72 shrink-0 border-r bg-card/50 md:block">{sidebar}</aside>
-      {historyOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-foreground/30" onClick={() => setHistoryOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-80 max-w-[85%] bg-background shadow-xl">
-            <button type="button" aria-label="Fechar histórico" onClick={() => setHistoryOpen(false)} className="absolute right-2 top-2 rounded-md p-2 hover:bg-muted"><X className="h-4 w-4" /></button>
-            <div className="pt-8 h-full">{sidebar}</div>
-          </aside>
+    <main className="min-h-dvh bg-background">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
+        <div className="flex items-center gap-3">
+          <BrandMark />
+          <span className="font-semibold">mIAu Bank</span>
         </div>
-      )}
+        <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">Demonstração · Dados fictícios</span>
+      </header>
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-card px-4 py-3 sm:flex sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <Monogram />
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold leading-tight">Mia Bank</h1>
-              <p className="truncate text-xs text-muted-foreground">Referência {formatDate(REFERENCE_DATE)} · Plaid Sandbox</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">Demonstração · Dados fictícios</span>
-            <button type="button" aria-label="Abrir histórico" onClick={() => setHistoryOpen(true)} className="rounded-lg p-2 hover:bg-muted md:hidden"><History className="h-5 w-5" /></button>
-          </div>
-        </header>
-
-        <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-            {hydrated && (
-              <div className="flex gap-3">
-                <Monogram size="h-8 w-8" />
-                <div className="min-w-0 flex-1">
-                  <div className="rounded-2xl rounded-tl-sm bg-card px-4 py-3 shadow-xs border">
-                    <p>Olá! Sou a Mia. O que você quer entender sobre suas finanças?</p>
-                  </div>
-                  {messages.length === 0 && <Blocks blocks={[{ kind: "suggestions", items: SUGGESTIONS }]} onSuggest={send} />}
-                </div>
-              </div>
-            )}
-            {messages.map((m) =>
-              m.role === "user" ? (
-                <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-primary-foreground">{m.text}</div>
-                </div>
-              ) : (
-                <div key={m.id} className="flex gap-3">
-                  <Monogram size="h-8 w-8" />
-                  <div className="min-w-0 flex-1">
-                    <div className={`rounded-2xl rounded-tl-sm border px-4 py-3 ${m.error ? "border-destructive/40 bg-destructive/5 text-destructive" : "bg-card"}`}>
-                      <p className="leading-relaxed">{m.text}</p>
-                    </div>
-                    {m.blocks && <Blocks blocks={m.blocks} onSuggest={send} />}
-                    {m.source && <p className="mt-2 text-xs text-muted-foreground">Fonte: {m.source}</p>}
-                  </div>
-                </div>
-              ),
-            )}
-            {loading && (
-              <div className="flex gap-3" role="status" aria-label="Mia está consultando">
-                <Monogram size="h-8 w-8" />
-                <div className="flex items-center gap-1 rounded-2xl border bg-card px-4 py-3">
-                  {[0, 1, 2].map((i) => <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-primary/60" style={{ animationDelay: `${i * 120}ms` }} />)}
-                  <span className="ml-2 text-sm text-muted-foreground">Consultando a amostra…</span>
-                </div>
-              </div>
-            )}
-            <div ref={endRef} />
-          </div>
+      <section className="mx-auto grid max-w-5xl items-center gap-10 px-5 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary"><MessageCircle className="h-4 w-4" /> Converse com a Mia</p>
+          <h1 className="max-w-xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Seu dinheiro explicado de um jeito mais humano.</h1>
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Pergunte sobre contas, saldos e gastos. A Mia organiza os dados de teste em respostas claras, sem realizar operações bancárias.</p>
+          <Link to="/chat" className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            Abrir chat seguro <ArrowRight className="h-4 w-4" />
+          </Link>
+          <p className="mt-3 text-xs text-muted-foreground">Acesso protegido · somente leitura</p>
         </div>
 
-        <form
-          className="border-t bg-card px-4 py-3"
-          onSubmit={(e) => { e.preventDefault(); void send(input); }}
-        >
-          <div className="mx-auto flex max-w-3xl items-end gap-2">
-            <label htmlFor="msg" className="sr-only">Mensagem para a Mia</label>
-            <textarea
-              id="msg"
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); }
-              }}
-              placeholder="Pergunte sobre contas, saldos ou gastos…"
-              className="max-h-40 min-h-11 flex-1 resize-none rounded-xl border bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring"
-            />
-            <button type="submit" aria-label="Enviar" disabled={!input.trim() || loading} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40">
-              <Send className="h-4 w-4" />
-            </button>
+        <div className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
+          <div className="flex items-start gap-3">
+            <BrandMark className="h-10 w-10" />
+            <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed">Olá! Sou a Mia. O que você quer entender sobre suas finanças?</div>
           </div>
-          <p className="mx-auto mt-1.5 max-w-3xl text-center text-xs text-muted-foreground">Respostas geradas por regras locais sobre dados fictícios · sem IA conectada · sem operações bancárias</p>
-        </form>
-      </main>
-    </div>
+          <div className="mt-6 space-y-3">
+            <div className="flex items-center gap-3 rounded-xl border p-3"><WalletCards className="h-5 w-5 text-primary" /><span className="text-sm">Contas e saldos em linguagem simples</span></div>
+            <div className="flex items-center gap-3 rounded-xl border p-3"><ShieldCheck className="h-5 w-5 text-primary" /><span className="text-sm">Cálculos transparentes, sem escrita</span></div>
+          </div>
+          <p className="mt-5 text-xs leading-relaxed text-muted-foreground">Ambiente educacional com dados fictícios. Quando configurada, a origem é exclusivamente a Plaid Sandbox.</p>
+        </div>
+      </section>
+    </main>
   );
 }
