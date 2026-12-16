@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-## Mia Bank
-- All chat answers go through the `MiaProvider` interface in src/lib/mia-service.ts — so Stage 2 can swap the local sample for a server-backed Plaid provider.
+## mIAu Bank
+- All chat answers go through the `MiaProvider` interface in src/lib/mia-service.ts — the UI selects the local sample or the authenticated server-backed Plaid provider.
 - Money math lives in src/lib/finance.ts (tested in src/test/finance.test.ts); answers only format its results — keeps totals consistent.
 - Conversation history is read/written only via src/lib/chat-store.ts (localStorage) — single place to move to the backend later.
